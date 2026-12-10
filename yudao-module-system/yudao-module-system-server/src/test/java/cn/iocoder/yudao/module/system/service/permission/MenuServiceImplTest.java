@@ -1,22 +1,34 @@
 package cn.iocoder.yudao.module.system.service.permission;
 
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
+import cn.iocoder.yudao.framework.security.core.LoginUser;
+import cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils;
+import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
+import cn.iocoder.yudao.framework.tenant.core.util.TenantUtils;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.system.controller.admin.permission.vo.menu.MenuListReqVO;
 import cn.iocoder.yudao.module.system.controller.admin.permission.vo.menu.MenuSaveVO;
 import cn.iocoder.yudao.module.system.dal.dataobject.permission.MenuDO;
 import cn.iocoder.yudao.module.system.dal.mysql.permission.MenuMapper;
 import cn.iocoder.yudao.module.system.enums.permission.MenuTypeEnum;
+import cn.iocoder.yudao.module.system.enums.permission.RoleCodeEnum;
 import cn.iocoder.yudao.module.system.service.tenant.TenantService;
+import cn.iocoder.yudao.module.system.service.tenant.handler.TenantMenuHandler;
 import jakarta.annotation.Resource;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.context.annotation.Import;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import java.util.*;
 
+import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertMap;
 import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.convertSet;
 import static cn.iocoder.yudao.framework.common.util.collection.SetUtils.asSet;
 import static cn.iocoder.yudao.framework.common.util.object.ObjectUtils.cloneIgnoreId;
@@ -43,6 +55,11 @@ public class MenuServiceImplTest extends BaseDbUnitTest {
     private PermissionService permissionService;
     @MockitoBean
     private TenantService tenantService;
+
+    @AfterEach
+    public void clearSecurityContext() {
+        SecurityContextHolder.clearContext();
+    }
 
     @Test
     public void testCreateMenu_success() {
@@ -132,18 +149,20 @@ public class MenuServiceImplTest extends BaseDbUnitTest {
         menuMapper.insert(menu100);
         MenuDO menu101 = randomPojo(MenuDO.class);
         menuMapper.insert(menu101);
-        // 准备参数
 
         // 调用
         List<MenuDO> list = menuService.getMenuList();
-        // 断言
+        // 断言：列表查询没有排序，按编号匹配后比较
         assertEquals(2, list.size());
-        assertPojoEquals(menu100, list.get(0));
-        assertPojoEquals(menu101, list.get(1));
+        Map<Long, MenuDO> menuMap = convertMap(list, MenuDO::getId);
+        assertPojoEquals(menu100, menuMap.get(menu100.getId()));
+        assertPojoEquals(menu101, menuMap.get(menu101.getId()));
     }
 
     @Test
     public void testGetMenuList() {
+        // 准备参数
+        MenuListReqVO reqVO = new MenuListReqVO().setName("芋").setStatus(CommonStatusEnum.ENABLE.getStatus());
         // mock 数据
         MenuDO menuDO = randomPojo(MenuDO.class, o -> o.setName("芋艿").setStatus(CommonStatusEnum.ENABLE.getStatus()));
         menuMapper.insert(menuDO);
@@ -151,8 +170,6 @@ public class MenuServiceImplTest extends BaseDbUnitTest {
         menuMapper.insert(cloneIgnoreId(menuDO, o -> o.setStatus(CommonStatusEnum.DISABLE.getStatus())));
         // 测试 name 不匹配
         menuMapper.insert(cloneIgnoreId(menuDO, o -> o.setName("艿")));
-        // 准备参数
-        MenuListReqVO reqVO = new MenuListReqVO().setName("芋").setStatus(CommonStatusEnum.ENABLE.getStatus());
 
         // 调用
         List<MenuDO> result = menuService.getMenuList(reqVO);
@@ -163,6 +180,8 @@ public class MenuServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetMenuListByTenant() {
+        // 准备参数
+        MenuListReqVO reqVO = new MenuListReqVO().setStatus(CommonStatusEnum.ENABLE.getStatus());
         // mock 数据
         MenuDO menu100 = randomPojo(MenuDO.class, o -> o.setId(100L).setStatus(CommonStatusEnum.ENABLE.getStatus()));
         menuMapper.insert(menu100);
@@ -176,8 +195,6 @@ public class MenuServiceImplTest extends BaseDbUnitTest {
             handler.handle(menuIds);
             return true;
         }));
-        // 准备参数
-        MenuListReqVO reqVO = new MenuListReqVO().setStatus(CommonStatusEnum.ENABLE.getStatus());
 
         // 调用
         List<MenuDO> result = menuService.getMenuListByTenant(reqVO);
@@ -188,6 +205,8 @@ public class MenuServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetMenuListByTenant_tenantDisable() {
+        // 准备参数
+        MenuListReqVO reqVO = new MenuListReqVO().setStatus(CommonStatusEnum.ENABLE.getStatus());
         // mock 数据
         MenuDO menu100 = randomPojo(MenuDO.class, o -> o.setId(100L).setStatus(CommonStatusEnum.ENABLE.getStatus()));
         menuMapper.insert(menu100);
@@ -195,8 +214,6 @@ public class MenuServiceImplTest extends BaseDbUnitTest {
         menuMapper.insert(menu101);
         // mock 禁用多租户：TenantService 不执行过滤处理器
         doNothing().when(tenantService).handleTenantMenu(any());
-        // 准备参数
-        MenuListReqVO reqVO = new MenuListReqVO().setStatus(CommonStatusEnum.ENABLE.getStatus());
 
         // 调用
         List<MenuDO> result = menuService.getMenuListByTenant(reqVO);
@@ -206,6 +223,8 @@ public class MenuServiceImplTest extends BaseDbUnitTest {
 
     @Test
     public void testGetMenuListByTenant_systemTenant() {
+        // 准备参数
+        MenuListReqVO reqVO = new MenuListReqVO();
         // mock 数据
         MenuDO menu100 = randomPojo(MenuDO.class, o -> o.setId(100L).setStatus(CommonStatusEnum.ENABLE.getStatus()));
         menuMapper.insert(menu100);
@@ -216,13 +235,44 @@ public class MenuServiceImplTest extends BaseDbUnitTest {
             handler.handle(asSet(100L, 101L));
             return true;
         }));
-        // 准备参数
-        MenuListReqVO reqVO = new MenuListReqVO();
 
         // 调用
         List<MenuDO> result = menuService.getMenuListByTenant(reqVO);
         // 断言：返回全部菜单
         assertEquals(asSet(100L, 101L), convertSet(result, MenuDO::getId));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    public void testGetMenuListByTenant_visitTenant(boolean superAdmin) {
+        // mock 数据：访问租户的套餐只开通菜单 100
+        int status = CommonStatusEnum.ENABLE.getStatus();
+        menuMapper.insert(randomPojo(MenuDO.class, o -> o.setId(100L).setStatus(status)));
+        menuMapper.insert(randomPojo(MenuDO.class, o -> o.setId(101L).setStatus(status)));
+        menuMapper.insert(randomPojo(MenuDO.class,
+                o -> o.setId(102L).setStatus(CommonStatusEnum.DISABLE.getStatus())));
+        doAnswer(invocation -> {
+            assertEquals(121L, TenantContextHolder.getTenantId());
+            invocation.<TenantMenuHandler>getArgument(0).handle(asSet(100L));
+            return null;
+        }).when(tenantService).handleTenantMenu(any());
+        // mock 方法：在登录租户查询用户角色
+        SecurityFrameworkUtils.setLoginUser(new LoginUser().setId(10L).setTenantId(1L).setVisitTenantId(121L),
+                new MockHttpServletRequest());
+        when(permissionService.hasAnyRoles(10L, RoleCodeEnum.SUPER_ADMIN.getCode())).thenAnswer(invocation -> {
+            assertEquals(1L, TenantContextHolder.getTenantId());
+            return superAdmin;
+        });
+        MenuListReqVO reqVO = new MenuListReqVO().setStatus(status);
+
+        // 调用
+        TenantUtils.execute(121L, () -> {
+            List<MenuDO> result = menuService.getMenuListByTenant(reqVO);
+            // 断言：超管跳过套餐过滤，两个场景都保留状态筛选和访问租户上下文
+            assertEquals(superAdmin ? asSet(100L, 101L) : asSet(100L), convertSet(result, MenuDO::getId));
+            assertEquals(121L, TenantContextHolder.getTenantId());
+        });
+        verify(permissionService).hasAnyRoles(10L, RoleCodeEnum.SUPER_ADMIN.getCode());
     }
 
     @Test

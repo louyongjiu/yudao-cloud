@@ -21,7 +21,7 @@ import static cn.iocoder.yudao.framework.common.util.cache.CacheUtils.buildAsync
  *
  * @author 芋道源码
  */
-@Service("iotGatewayDeviceServiceImpl") // 显式 bean 名：避免与 iot-server 的 IotDeviceServiceImpl 同名冲突
+@Service("iotGatewayDeviceServiceImpl") // 显式 bean 名：避免与 biz 的 IotDeviceServiceImpl 同名冲突
 @Slf4j
 public class IotDeviceServiceImpl implements IotDeviceService {
 
@@ -32,7 +32,7 @@ public class IotDeviceServiceImpl implements IotDeviceService {
      */
     private final LoadingCache<Long, IotDeviceRespDTO> deviceCaches = buildAsyncReloadingCache(
             CACHE_EXPIRE,
-            new CacheLoader<>() {
+            new CacheLoader<Long, IotDeviceRespDTO>() {
 
                 @Override
                 public IotDeviceRespDTO load(Long id) {
@@ -51,7 +51,7 @@ public class IotDeviceServiceImpl implements IotDeviceService {
      */
     private final LoadingCache<KeyValue<String, String>, IotDeviceRespDTO> deviceCaches2 = buildAsyncReloadingCache(
             CACHE_EXPIRE,
-            new CacheLoader<>() {
+            new CacheLoader<KeyValue<String, String>, IotDeviceRespDTO>() {
 
                 @Override
                 public IotDeviceRespDTO load(KeyValue<String, String> kv) {

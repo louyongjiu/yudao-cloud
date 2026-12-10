@@ -1,7 +1,5 @@
 package cn.iocoder.yudao.module.mp.convert.message;
 
-import cn.iocoder.yudao.framework.common.pojo.PageResult;
-import cn.iocoder.yudao.module.mp.controller.admin.message.vo.message.MpMessageRespVO;
 import cn.iocoder.yudao.module.mp.controller.admin.message.vo.message.MpMessageSendReqVO;
 import cn.iocoder.yudao.module.mp.dal.dataobject.account.MpAccountDO;
 import cn.iocoder.yudao.module.mp.dal.dataobject.message.MpMessageDO;
@@ -24,12 +22,6 @@ import java.util.List;
 public interface MpMessageConvert {
 
     MpMessageConvert INSTANCE = Mappers.getMapper(MpMessageConvert.class);
-
-    MpMessageRespVO convert(MpMessageDO bean);
-
-    List<MpMessageRespVO> convertList(List<MpMessageDO> list);
-
-    PageResult<MpMessageRespVO> convertPage(PageResult<MpMessageDO> page);
 
     default MpMessageDO convert(WxMpXmlMessage wxMessage, MpAccountDO account, MpUserDO user) {
         MpMessageDO message = convert(wxMessage);
@@ -65,6 +57,7 @@ public interface MpMessageConvert {
                 break;
             case WxConsts.XmlMsgType.NEWS: // 5. 图文
                 message.setArticles(sendReqBO.getArticles());
+                break;
             case WxConsts.XmlMsgType.MUSIC: // 6. 音乐
                 message.setTitle(sendReqBO.getTitle()).setDescription(sendReqBO.getDescription())
                         .setMusicUrl(sendReqBO.getMusicUrl()).setHqMusicUrl(sendReqBO.getHqMusicUrl())
